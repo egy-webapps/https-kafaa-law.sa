@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة التحكم - كفاءة</title>
+<style>body{background:#0B1C16;color:#F4F1EA;font:16px/1.8 Tahoma,sans-serif;max-width:520px;margin:auto;padding:16px}h1,h3{color:#D4AF37}
+input,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin:4px 0;border-radius:6px;border:1px solid #D4AF37;background:#132B22;color:#F4F1EA}button{background:#D4AF37;color:#0B1C16;font-weight:bold}
+.c{background:#132B22;border-radius:10px;padding:12px;margin:14px 0}.c img{max-width:100%;max-height:200px;display:block;margin:auto}.d{background:none;color:#D4AF37}#msg{position:sticky;bottom:0;background:#D4AF37;color:#0B1C16;text-align:center;border-radius:6px}</style></head><body>
+<h1>لوحة تحكم الصور والفيديو</h1>
+<input id="o" placeholder="اسم حساب GitHub" dir="ltr"><input id="r" placeholder="اسم المستودع (Repository)" dir="ltr"><input id="t" type="password" placeholder="مفتاح الدخول (Token)" dir="ltr">
+<button id="go">دخول</button><div id="list"></div><p id="msg"></p>
+<script>
+var S={hero:'الصورة الرئيسية (أول الصفحة)',logo:'اللوجو (أسفل الصفحة)',v1:'غلاف فيديو 1',v2:'غلاف فيديو 2',v3:'غلاف فيديو 3',founder:'صورة المؤسس'};
+var V={v1:'فيديو 1: عقود المقاولات',v2:'فيديو 2: تأسيس الشركات',v3:'فيديو 3: نهاية الخدمة'};
+var L=localStorage;
+o.value=L.ko||location.hostname.split('.')[0];r.value=L.kr||location.pathname.split('/')[1]||'';t.value=L.kt||'';
+function api(path,opt={}){return fetch('https://api.github.com/repos/'+o.value.trim()+'/'+r.value.trim()+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+t.value.trim(),Accept:'application/vnd.github+json'}})}
+async function shaV(dir,name){var x=await api('/contents/'+dir);if(x.status==404)return;if(!x.ok)throw 0;return (await x.json()).find(f=>f.name==name)?.sha}
+async function saveV(k,data){msg.textContent=data?'جاري رفع الفيديو... متقفلش الصفحة':'جاري المسح...';try{var body={message:'video '+k,sha:await shaV('video',k+'.mp4')};if(data)body.content=data.split(',')[1];else if(!body.sha){msg.textContent='مفيش فيديو';return}
+var x=await api('/contents/video/'+k+'.mp4',{method:data?'PUT':'DELETE',body:JSON.stringify(body)});if(!x.ok)throw 0;msg.textContent='تم ✅ استنى دقيقتين أو تلاتة وافتح الموقع'}catch(e){msg.textContent='فشل. اتأكد من النت والمفتاح وحاول تاني'}}
+function pickV(k,f){if(!f)return;if(f.size>25*1024*1024){msg.textContent='الفيديو أكبر من 25 ميجا، صغره وحاول تاني';return}
+var v=document.createElement('video'),bad=()=>msg.textContent='صيغة الفيديو مش مدعومة، استخدم MP4';v.onerror=bad;v.onloadedmetadata=()=>{if(!v.videoWidth)return bad();var rd=new FileReader();rd.onload=()=>saveV(k,rd.result);rd.readAsDataURL(f)};v.src=URL.createObjectURL(f)}
+async function sha(k){var x=await api('/contents/img/'+k+'.jpg');if(x.status==404)return;if(!x.ok)throw 0;return (await x.json()).sha}
+async function save(k,data){msg.textContent='جاري الحفظ...';try{
+var body={message:'update '+k,sha:await sha(k)};if(data)body.content=data.split(',')[1];else if(!body.sha){msg.textContent='المكان فاضي بالفعل';return}
+var x=await api('/contents/img/'+k+'.jpg',{method:data?'PUT':'DELETE',body:JSON.stringify(body)});if(!x.ok)throw 0;
+document.getElementById('i'+k).src=data||'';msg.textContent='تم ✅ هتظهر في الموقع خلال دقيقة أو اتنين'}catch(e){msg.textContent='فشل الحفظ. تأكد من المفتاح وصلاحياته وحاول تاني'}}
+function pick(k,f){if(!f)return;var im=new Image();im.onload=()=>{var s=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;var g=c.getContext('2d');g.fillStyle='#0B1C16';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);save(k,c.toDataURL('image/jpeg',.85))};im.onerror=()=>msg.textContent='الملف ده مش صورة مدعومة';im.src=URL.createObjectURL(f)}
+go.onclick=async()=>{msg.textContent='جاري التأكد...';var x=await api('').catch(()=>0);if(!x||!x.ok){msg.textContent='البيانات غلط';return}
+var j=await x.json();if(!j.permissions||!j.permissions.push){msg.textContent='المفتاح ملوش صلاحية تعديل';return}
+L.ko=o.value;L.kr=r.value;L.kt=t.value;msg.textContent='';list.innerHTML='';
+for(let k in S){var d=document.createElement('div');d.className='c';d.innerHTML='<h3>'+S[k]+'</h3><img id="i'+k+'" alt="" src="img/'+k+'.jpg?v='+Date.now()+'" ><input type="file" accept="image/*"><button class="d">مسح الصورة</button>';
+d.querySelector('input').onchange=e=>pick(k,e.target.files[0]);d.querySelector('button').onclick=()=>{if(d.dataset.ok){save(k,null);d.dataset.ok=''}else{d.dataset.ok=1;msg.textContent='دوس مسح تاني للتأكيد'}};list.appendChild(d)}
+for(let k in V){let d=document.createElement('div');d.className='c';d.innerHTML='<h3>'+V[k]+'</h3><p>من الموبايل، MP4 بحد أقصى 25 ميجا</p><input type="file" accept="video/*"><button class="d">مسح الفيديو</button>';
+d.querySelector('input').onchange=e=>pickV(k,e.target.files[0]);d.querySelector('button').onclick=()=>{if(confirmed==k){saveV(k,null);confirmed=''}else{confirmed=k;msg.textContent='دوس مسح تاني للتأكيد'}};list.appendChild(d)}};
+var confirmed='';
+</script></body></html>
